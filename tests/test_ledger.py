@@ -1,5 +1,6 @@
 import json
 import tempfile
+import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -64,6 +65,58 @@ class LedgerTests(unittest.TestCase):
         with patch.object(ledger, 'git', side_effect=fake), patch.object(ledger, 'render'):
             with self.assertRaises(RuntimeError):
                 ledger.publish('2026-12-12', {})
+
+    def test_failed_account_does_not_stop_next_account(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / 'accounts.json'
+            config.write_text(json.dumps({'accounts': [
+                {'alias': 'account-001', 'auth_file': '/private/one'},
+                {'alias': 'account-002', 'auth_file': '/private/two'}]}))
+            argv = ['ledger.py', '--config', str(config), '--state-dir', str(root / 'state')]
+            with patch('sys.argv', argv), patch.object(ledger, 'worker', side_effect=[
+                {'result': 'AUTH_REJECTED'}, {'result': 'CLAIMED', 'credit': 25}]) as worker:
+                self.assertEqual(ledger.main(), 1)
+                self.assertEqual(worker.call_count, 2)
+            data = json.loads((root / 'state/ledger.json').read_text())
+            self.assertEqual(next(iter(data.values()))['account-002']['success']['credit'], 25)
+
+    def test_actual_git_failed_push_recovers_with_one_daily_commit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            remote, repo = root / 'remote.git', root / 'repo'
+            def git(*args):
+                return subprocess.check_output(['git', *map(str, args)], stderr=subprocess.DEVNULL, text=True)
+            git('init', '--bare', remote)
+            git('init', '-b', 'main', repo)
+            git('-C', repo, 'config', 'user.name', 'Test')
+            git('-C', repo, 'config', 'user.email', 'test@example.invalid')
+            (repo / 'README.md').write_text('Test')
+            git('-C', repo, 'add', 'README.md')
+            git('-C', repo, 'commit', '-m', 'initial')
+            git('-C', repo, 'remote', 'add', 'origin', remote)
+            git('-C', repo, 'push', 'origin', 'HEAD:main')
+            event = {'result': 'CLAIMED', 'credit': 50, 'checked_at': '2026-12-12T00:05:00+08:00'}
+            records = {'account-001': ledger.merge(None, event)}
+            original = ledger.git
+            pushes = 0
+            def unreliable(*args):
+                nonlocal pushes
+                if args[0] == 'push':
+                    pushes += 1
+                    if pushes == 2:
+                        raise RuntimeError('Simulated network loss after commit')
+                return original(*args)
+            with patch.object(ledger, 'BASE', repo), patch.object(ledger, 'git', side_effect=unreliable):
+                with self.assertRaises(RuntimeError):
+                    ledger.publish('2026-12-12', records)
+            with patch.object(ledger, 'BASE', repo):
+                ledger.publish('2026-12-12', records)
+                ledger.publish('2026-12-12', records)
+            subjects = git('-C', repo, 'log', '--format=%s').splitlines()
+            self.assertEqual(subjects.count('daily: 2026-12-12'), 1)
+            published = git('--git-dir=' + str(remote), 'show', 'main:reports/2026-12/2026-12-12.json')
+            self.assertEqual(json.loads(published)['observed_new_credit'], 50)
 
 if __name__ == '__main__':
     unittest.main()
