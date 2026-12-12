@@ -118,5 +118,17 @@ class LedgerTests(unittest.TestCase):
             published = git('--git-dir=' + str(remote), 'show', 'main:reports/2026-12/2026-12-12.json')
             self.assertEqual(json.loads(published)['observed_new_credit'], 50)
 
+    def test_accidental_same_account_login_is_detected_without_identity_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            accounts = []
+            for n in (1, 2):
+                path = root / str(n)
+                path.write_text(json.dumps({'account': {'uid': 'synthetic-private-user'}}))
+                accounts.append({'alias': f'account-{n:03}', 'auth_file': str(path)})
+            result = ledger.duplicate_accounts(accounts)
+            self.assertEqual(result, {'account-002'})
+            self.assertNotIn('synthetic-private-user', repr(result))
+
 if __name__ == '__main__':
     unittest.main()

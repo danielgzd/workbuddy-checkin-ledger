@@ -46,6 +46,22 @@ def worker(account):
     except Exception:
         return {'result': 'ERROR'}
 
+def duplicate_accounts(accounts):
+    """Compare local identities in memory only; never export or log identifiers."""
+    seen, duplicates = set(), set()
+    for account in accounts:
+        try:
+            session = json.loads(Path(account['auth_file']).read_text())
+            uid = session['account']['uid']
+            if not isinstance(uid, str) or not uid:
+                continue
+            if uid in seen:
+                duplicates.add(account['alias'])
+            seen.add(uid)
+        except Exception:
+            pass  # The isolated worker reports the actual authorization failure.
+    return duplicates
+
 def merge(previous, attempt):
     """A later status check cannot erase an observed claim or its timestamp."""
     previous = dict(previous or {})
@@ -149,12 +165,14 @@ def main():
         except BlockingIOError:
             return 0
         accounts = load_accounts(args.config)
+        duplicates = duplicate_accounts(accounts)
         path = args.state_dir / 'ledger.json'
         ledger = json.loads(path.read_text()) if path.exists() else {}
         for account in accounts:
             now = datetime.now(TZ)
             day = now.date().isoformat()
-            event = dict(worker(account), checked_at=datetime.now(TZ).isoformat(timespec='seconds'))
+            result = {'result': 'DUPLICATE_ACCOUNT'} if account['alias'] in duplicates else worker(account)
+            event = dict(result, checked_at=datetime.now(TZ).isoformat(timespec='seconds'))
             # Assign to completion day if a request crossed midnight.
             day = event['checked_at'][:10]
             records = ledger.setdefault(day, {})

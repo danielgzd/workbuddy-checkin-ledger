@@ -8,7 +8,7 @@ Type=oneshot
 WorkingDirectory=/opt/workbuddy-checkin-ledger
 ExecStart=/usr/bin/python3 /opt/workbuddy-checkin-ledger/ledger.py --config /etc/workbuddy-checkin/accounts.json --state-dir /var/lib/workbuddy-checkin --notify-config /etc/workbuddy-checkin/notify.json --publish
 Environment=TZ=Asia/Shanghai PYTHONDONTWRITEBYTECODE=1
-Environment=GIT_SSH_COMMAND=/usr/bin/ssh -i /var/lib/workbuddy-checkin/github-deploy-key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes
+Environment="GIT_SSH_COMMAND=/usr/bin/ssh -i /var/lib/workbuddy-checkin/github-deploy-key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
 UMask=0077
 TimeoutStartSec=infinity
 NoNewPrivileges=true
