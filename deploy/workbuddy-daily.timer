@@ -1,0 +1,10 @@
+[Unit]
+Description=WorkBuddy daily check-in with four-hour recovery checks
+[Timer]
+OnCalendar=*-*-* 00,04,08,12,16,20:05:00 Asia/Shanghai
+OnBootSec=3min
+Persistent=true
+AccuracySec=30s
+Unit=workbuddy-daily.service
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,14 @@
+{
+  "accounts": [
+    {
+      "alias": "account-001",
+      "enabled": true,
+      "auth_file": "/private-runtime/profile-001/Tencent-Cloud.coding-copilot.info"
+    },
+    {
+      "alias": "account-002",
+      "enabled": true,
+      "auth_file": "/private-runtime/profile-002/Tencent-Cloud.coding-copilot.info"
+    }
+  ]
+}

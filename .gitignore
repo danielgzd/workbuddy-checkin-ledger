@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+accounts.json
+notify.json
+state/
+secrets/
+profiles/
+*.info
+*.pem
+*.key
+.env*
