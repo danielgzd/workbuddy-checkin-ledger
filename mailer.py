@@ -57,6 +57,8 @@ def alert(config_path, state_dir, account_id, name, event):
     path = state_dir / 'email-delivery.json'
     state = json.loads(path.read_text()) if path.exists() else {}
     prior = state.get(account_id, {})
+    if event['result'] == 'DEFERRED':
+        return 'deferred'  # Pending server processing is neither failure nor recovery.
     if event['result'] in SUCCESS:
         if prior and not prior.get('sent'):
             if not config_path:

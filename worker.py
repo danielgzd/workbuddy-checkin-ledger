@@ -13,7 +13,8 @@ import signin as api
 
 RESULTS = {'CLAIMED', 'ALREADY', 'INACTIVE', 'NO_AUTH', 'AUTH_REJECTED',
            'NETWORK', 'TIMEOUT', 'ERROR', 'UNKNOWN', 'UNSUPPORTED_AUTH_FORMAT',
-           'RUNTIME_NOT_FOUND', 'INVALID_SESSION', 'AUTH_EXPIRED', 'DUPLICATE_ACCOUNT'}
+           'RUNTIME_NOT_FOUND', 'INVALID_SESSION', 'AUTH_EXPIRED', 'DUPLICATE_ACCOUNT',
+           'DEFERRED', 'FORBIDDEN', 'AUTH_ERROR'}
 
 def clean(code, body):
     result = body.get('result')

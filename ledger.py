@@ -19,6 +19,8 @@ STATUS_LABELS = {
     'NETWORK': '网络异常', 'TIMEOUT': '请求超时', 'ERROR': '签到异常', 'UNKNOWN': '结果未知',
     'UNSUPPORTED_AUTH_FORMAT': '授权格式不支持', 'RUNTIME_NOT_FOUND': '官方客户端不可用',
     'INVALID_SESSION': '登录信息无效', 'DUPLICATE_ACCOUNT': '账号重复，已跳过',
+    'DEFERRED': '服务端处理中，待复查', 'FORBIDDEN': '权限或活动条件受限',
+    'AUTH_ERROR': '本地登录授权异常',
 }
 
 def display_time(value):
@@ -105,9 +107,13 @@ def public_row(alias, record, display_name=None):
     event = record.get('success') or record['last_check']
     safe = clean(0, event)
     result = safe['result']
+    last = record['last_check']
+    last_result = clean(0, last)['result']
     return {'account_id': alias, 'account': display_name or alias,
             'checked_at': display_time(event['checked_at']), 'result': result,
             'status': STATUS_LABELS.get(result, '签到异常'),
+            'last_checked_at': display_time(last['checked_at']),
+            'last_result': last_result, 'last_status': STATUS_LABELS.get(last_result, '签到异常'),
             'claimed_at': display_time(event['checked_at']) if result == 'CLAIMED' else None,
             'reward_type': '积分',
             'new_credit': safe.get('credit') if result == 'CLAIMED' else 0 if result == 'ALREADY' else None,
@@ -133,6 +139,10 @@ def report(day, records, names=None):
     for r in rows:
         lines.append('| ' + ' | '.join(fmt(r[k]) for k in ('account','checked_at','status','new_credit','today_credit','streak_days','total_credits')) + ' |')
     lines += ['', f'本程序当日实际观测到的新领取：{total} 积分。未知领取金额：{unknown} 项。', '']
+    lines += ['## 最新检查', '', '| 账号别名 | 最新检查时间 | 最新状态 |', '| --- | --- | --- |']
+    for r in rows:
+        lines.append(f"| {r['account']} | {r['last_checked_at']} | {r['last_status']} |")
+    lines += ['', '上方签到确认记录保留最早成功证据及实际领取金额；最新检查不覆盖领取时间。', '']
     return data, '\n'.join(lines)
 
 def render(day, records, names=None):
@@ -142,7 +152,18 @@ def render(day, records, names=None):
     save(directory / (day + '.json'), data)
     (directory / (day + '.md')).write_text(markdown)
     days = sorted((BASE / 'reports').glob('*/*.md'), reverse=True)
-    index = ['# 每日统计', '', '| 日期 | 日报 |', '| --- | --- |']
+    index = ['# 每日统计', '']
+    if days:
+        latest = json.loads(days[0].with_suffix('.json').read_text())
+        index += [f"## 最新账号统计（{latest['date']}）", '',
+                  '| 账号别名 | 最新检查时间 | 状态 | 当日积分 | 累计积分 |',
+                  '| --- | --- | --- | ---: | ---: |']
+        for row in latest['accounts']:
+            fields = [row['account'], row.get('last_checked_at', row['checked_at']),
+                      row.get('last_status', row['status']), row['today_credit'], row['total_credits']]
+            index.append('| ' + ' | '.join('未知' if v is None else str(v) for v in fields) + ' |')
+        index += ['', '当日积分来自接口状态；本程序实际新领取金额及确认时间见对应日报。', '']
+    index += ['## 历史日报', '', '| 日期 | 日报 |', '| --- | --- |']
     for path in days:
         index.append(f'| {path.stem} | [查看]({path.relative_to(BASE / "reports").as_posix()}) |')
     (BASE / 'reports' / 'README.md').write_text('\n'.join(index) + '\n')
@@ -187,7 +208,7 @@ def notify_failure(config, state, account, event):
     try:
         cfg = json.loads(config.read_text()) if config else {}
         result = alert(cfg.get('email_file'), state, account['alias'], account['display_name'], event)
-        if result not in {'healthy', 'already_sent'}:
+        if result not in {'healthy', 'already_sent', 'deferred'}:
             print(json.dumps({'account': account['display_name'], 'email': result}, ensure_ascii=False))
     except Exception:
         print(json.dumps({'account': account['display_name'], 'email': 'pending'}, ensure_ascii=False))
