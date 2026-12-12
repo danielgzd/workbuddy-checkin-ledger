@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-12",
+  "timezone": "Asia/Shanghai",
+  "accounts": [
+    {
+      "account": "account-001",
+      "checked_at": "2026-12-12T15:51:38+08:00",
+      "result": "ALREADY",
+      "claimed_at": null,
+      "reward_type": "积分",
+      "new_credit": 0,
+      "today_credit": 100,
+      "streak_days": 63,
+      "total_credits": 6300
+    },
+    {
+      "account": "account-002",
+      "checked_at": "2026-12-12T15:51:43+08:00",
+      "result": "CLAIMED",
+      "claimed_at": "2026-12-12T15:51:43+08:00",
+      "reward_type": "积分",
+      "new_credit": 100,
+      "today_credit": 100,
+      "streak_days": 1,
+      "total_credits": 100
+    }
+  ],
+  "observed_new_credit": 100,
+  "unknown_claim_count": 0
+}
