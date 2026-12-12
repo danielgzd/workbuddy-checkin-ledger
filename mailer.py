@@ -43,9 +43,10 @@ def send(cfg, alias, event):
     message['From'] = address(cfg['from_addr'])
     message['To'] = address(cfg['to_addr'])
     message['Subject'] = 'WorkBuddy 签到失败：' + name
+    followup = '该故障随后已恢复；这是一封先前投递失败后补发的故障通知。' if event.get('recovered') else '系统会在下次计划检查时重试。'
     message.set_content('账号别名：' + name + '\n检查时间：' + display_time(event['checked_at'])
                         + '\n状态：' + STATUS_LABELS.get(event['result'], '签到异常')
-                        + '\n\n系统会在下次计划检查时重试。此邮件不包含账号身份、凭据或原始接口响应。\n')
+                        + '\n\n' + followup + '此邮件不包含账号身份、凭据或原始接口响应。\n')
     with connection(cfg) as client:
         refused = client.send_message(message)
     if refused:
@@ -57,6 +58,14 @@ def alert(config_path, state_dir, account_id, name, event):
     state = json.loads(path.read_text()) if path.exists() else {}
     prior = state.get(account_id, {})
     if event['result'] in SUCCESS:
+        if prior and not prior.get('sent'):
+            if not config_path:
+                return 'not_configured'
+            try:
+                cfg = json.loads(Path(config_path).read_text())
+                send(cfg, name, dict(prior, recovered=True))
+            except Exception:
+                return 'pending'
         if prior:
             state.pop(account_id, None)
             save(path, state)

@@ -66,5 +66,21 @@ class DisplayAndEmailTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             mailer.address('sender@example.invalid\nBcc: other@example.invalid')
 
+    def test_unsent_failure_is_not_lost_when_signup_recovers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cfg = root / 'smtp.json'
+            cfg.write_text('{}')
+            event = {'result': 'NETWORK', 'checked_at': '2026-12-12T16:00:00+08:00'}
+            with patch.object(mailer, 'send') as send:
+                send.side_effect = RuntimeError('unavailable')
+                self.assertEqual(mailer.alert(cfg, root, 'account-002', '皮皮', event), 'pending')
+                send.side_effect = None
+                self.assertEqual(mailer.alert(cfg, root, 'account-002', '皮皮', dict(event, result='ALREADY')), 'healthy')
+                retried = send.call_args.args[2]
+                self.assertEqual(retried['result'], 'NETWORK')
+                self.assertTrue(retried['recovered'])
+                self.assertEqual(json.loads((root / 'email-delivery.json').read_text()), {})
+
 if __name__ == '__main__':
     unittest.main()
