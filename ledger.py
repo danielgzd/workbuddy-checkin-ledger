@@ -13,6 +13,30 @@ BASE = Path(__file__).resolve().parent
 TZ = timezone(timedelta(hours=8))
 SUCCESS = {'CLAIMED', 'ALREADY', 'INACTIVE'}
 ALIAS = re.compile(r'account-[0-9]{3,6}\Z')
+STATUS_LABELS = {
+    'CLAIMED': '签到成功', 'ALREADY': '今日已签到', 'INACTIVE': '签到活动未开启',
+    'NO_AUTH': '尚未授权', 'AUTH_REJECTED': '登录授权失效', 'AUTH_EXPIRED': '登录授权已过期',
+    'NETWORK': '网络异常', 'TIMEOUT': '请求超时', 'ERROR': '签到异常', 'UNKNOWN': '结果未知',
+    'UNSUPPORTED_AUTH_FORMAT': '授权格式不支持', 'RUNTIME_NOT_FOUND': '官方客户端不可用',
+    'INVALID_SESSION': '登录信息无效', 'DUPLICATE_ACCOUNT': '账号重复，已跳过',
+}
+
+def display_time(value):
+    try:
+        stamp = datetime.fromisoformat(value)
+    except ValueError:
+        stamp = datetime.strptime(value, '%Y/%m/%d %H:%M:%S')
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=TZ)
+    return stamp.astimezone(TZ).strftime('%Y/%m/%d %H:%M:%S')
+
+def validate_display_name(name):
+    if (not isinstance(name, str) or not 1 <= len(name) <= 32 or name != name.strip()
+            or not any(c.isalpha() for c in name)
+            or any(not (c.isalnum() or c in ' _-·') for c in name)):
+        raise ValueError('A non-empty public account display_name is required')
+    return name
+
 DAY = re.compile(r'\d{4}-\d{2}-\d{2}\Z')
 
 def save(path, data):
@@ -25,11 +49,16 @@ def save(path, data):
 def load_accounts(path):
     accounts = json.loads(path.read_text())['accounts']
     seen = set()
+    names = set()
     for account in accounts:
         alias = account['alias']
         if not ALIAS.fullmatch(alias) or alias in seen:
             raise ValueError('Invalid or duplicate account alias')
         seen.add(alias)
+        name = validate_display_name(account.get('display_name'))
+        if name.casefold() in names:
+            raise ValueError('Duplicate account display_name')
+        names.add(name.casefold())
         if not Path(account['auth_file']).is_absolute():
             raise ValueError('Absolute auth_file required')
     return [a for a in accounts if a.get('enabled', True)]
@@ -71,40 +100,43 @@ def merge(previous, attempt):
             previous['success'] = attempt
     return previous
 
-def public_row(alias, record):
+def public_row(alias, record, display_name=None):
     from worker import clean
     event = record.get('success') or record['last_check']
     safe = clean(0, event)
     result = safe['result']
-    return {'account': alias, 'checked_at': event['checked_at'], 'result': result,
-            'claimed_at': event['checked_at'] if result == 'CLAIMED' else None,
+    return {'account_id': alias, 'account': display_name or alias,
+            'checked_at': display_time(event['checked_at']), 'result': result,
+            'status': STATUS_LABELS.get(result, '签到异常'),
+            'claimed_at': display_time(event['checked_at']) if result == 'CLAIMED' else None,
             'reward_type': '积分',
             'new_credit': safe.get('credit') if result == 'CLAIMED' else 0 if result == 'ALREADY' else None,
             'today_credit': safe.get('credit') if result == 'CLAIMED' else safe.get('today_credit'),
             'streak_days': safe.get('streak_days'),
             'total_credits': safe.get('total_credits')}
 
-def report(day, records):
+def report(day, records, names=None):
     if not DAY.fullmatch(day):
         raise ValueError('Invalid date')
-    rows = [public_row(alias, record) for alias, record in sorted(records.items()) if ALIAS.fullmatch(alias)]
+    names = names or {}
+    rows = [public_row(alias, record, names.get(alias)) for alias, record in sorted(records.items()) if ALIAS.fullmatch(alias)]
     total = sum(r['new_credit'] or 0 for r in rows)
     unknown = sum(r['result'] == 'CLAIMED' and r['new_credit'] is None for r in rows)
     data = {'date': day, 'timezone': 'Asia/Shanghai', 'accounts': rows,
             'observed_new_credit': total, 'unknown_claim_count': unknown}
     lines = [f'# {day} WorkBuddy 签到日报', '',
-             '时间为北京时间。ALREADY 表示本次未领取；其领取时间未知。失败时奖励未知，不算作零领取。', '',
+             '时间为北京时间。“今日已签到”表示本次未领取；其领取时间未知。失败时奖励未知，不算作零领取。', '',
              '| 账号别名 | 查询/领取时间 | 状态 | 本次新领取积分 | 当日积分（接口） | 连签天数 | 累计积分 |',
              '| --- | --- | --- | ---: | ---: | ---: | ---: |']
     def fmt(x):
         return '未知' if x is None else str(x)
     for r in rows:
-        lines.append('| ' + ' | '.join(fmt(r[k]) for k in ('account','checked_at','result','new_credit','today_credit','streak_days','total_credits')) + ' |')
+        lines.append('| ' + ' | '.join(fmt(r[k]) for k in ('account','checked_at','status','new_credit','today_credit','streak_days','total_credits')) + ' |')
     lines += ['', f'本程序当日实际观测到的新领取：{total} 积分。未知领取金额：{unknown} 项。', '']
     return data, '\n'.join(lines)
 
-def render(day, records):
-    data, markdown = report(day, records)
+def render(day, records, names=None):
+    data, markdown = report(day, records, names)
     directory = BASE / 'reports' / day[:7]
     directory.mkdir(parents=True, exist_ok=True)
     save(directory / (day + '.json'), data)
@@ -121,13 +153,13 @@ def git(*args):
         raise RuntimeError('Git operation failed')
     return p.stdout
 
-def publish(day, records):
+def publish(day, records, names=None):
     # Push an existing local commit first; a failed push never creates a second daily commit.
     git('push', 'origin', 'HEAD:main')
     marker = f'daily: {day}'
     if git('log', '--format=%s', '--fixed-strings', '--grep=' + marker).splitlines().count(marker):
         return
-    render(day, records)
+    render(day, records, names)
     paths = [f'reports/{day[:7]}/{day}.json', f'reports/{day[:7]}/{day}.md', 'reports/README.md']
     git('add', '--', *paths)
     # Refuse to include any unrelated staged file, even if a maintainer staged it.
@@ -138,17 +170,27 @@ def publish(day, records):
         git('commit', '-m', marker)
         git('push', 'origin', 'HEAD:main')
 
-def notify(config, state, alias, event, day):
+def notify(config, state, alias, event, day, display_name=None):
     if event['result'] not in {'CLAIMED', 'ALREADY'} or not config:
         return
     try:
-        payload = dict(event, account=alias, day=day, source='N1')
+        payload = dict(event, account=alias, display_name=display_name, day=day, source='N1')
         p = subprocess.run(['python3', str(BASE / 'notify.py'), str(config), str(state)],
                            input=json.dumps(payload), capture_output=True, text=True, timeout=45)
         if p.returncode:
             print(json.dumps({'account': alias, 'notification': 'pending'}))
     except Exception:
         print(json.dumps({'account': alias, 'notification': 'pending'}))
+
+def notify_failure(config, state, account, event):
+    from mailer import alert
+    try:
+        cfg = json.loads(config.read_text()) if config else {}
+        result = alert(cfg.get('email_file'), state, account['alias'], account['display_name'], event)
+        if result not in {'healthy', 'already_sent'}:
+            print(json.dumps({'account': account['display_name'], 'email': result}, ensure_ascii=False))
+    except Exception:
+        print(json.dumps({'account': account['display_name'], 'email': 'pending'}, ensure_ascii=False))
 
 def main():
     parser = argparse.ArgumentParser()
@@ -179,8 +221,9 @@ def main():
             alias = account['alias']
             records[alias] = merge(records.get(alias), event)
             save(path, ledger)
-            print(json.dumps({'account': alias, **event}, ensure_ascii=False))
-            notify(args.notify_config, args.state_dir, alias, records[alias].get('success') or event, day)
+            print(json.dumps(public_row(alias, {'last_check': event}, account['display_name']), ensure_ascii=False))
+            notify_failure(args.notify_config, args.state_dir, account, event)
+            notify(args.notify_config, args.state_dir, alias, records[alias].get('success') or event, day, account['display_name'])
         now = datetime.now(TZ)
         today = now.date().isoformat()
         publishing_error = False
@@ -190,7 +233,7 @@ def main():
                 due = day < today or (day == today and (done or now.hour >= 20))
                 if due:
                     try:
-                        publish(day, records)
+                        publish(day, records, {a['alias']: a['display_name'] for a in accounts})
                     except Exception:
                         publishing_error = True
                         print(json.dumps({'publication': 'pending', 'date': day}))

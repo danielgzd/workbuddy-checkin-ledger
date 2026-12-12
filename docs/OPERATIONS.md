@@ -20,7 +20,7 @@
 
 Linux CLI 常见凭据位置是用户目录下 `.local/share/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info`。客户端版本可能改变路径与格式，需现场核验。脚本不负责刷新 Token，也不保存密码；`AUTH_REJECTED` 必须通过官方客户端重新登录。不能承诺永久免维护。
 
-新增账号步骤：创建独立客户端用户和数据目录 → 官方授权 → 将凭据路径加入私有配置 → 手动运行并查看脱敏结果 → 再交给定时任务。缺少凭据时可以先保留启用账号的 `NO_AUTH` 状态，让日报如实记录未完成。
+新增账号步骤：先提示用户提供必填且唯一的公开展示别名 → 创建独立客户端用户和数据目录 → 官方授权 → 将凭据路径加入私有配置 → 手动运行并查看脱敏结果 → 再交给定时任务。缺少凭据时可以先保留启用账号的 `NO_AUTH` 状态，让日报如实记录未完成。
 
 ## 启动与发布
 
@@ -35,6 +35,14 @@ python3 ledger.py --config /etc/workbuddy-checkin/accounts.json --state-dir /var
 通过官方 GitHub host key/已有可信 known_hosts 校验 SSH，不关闭 host key 检查。deploy key 应只允许写本仓库；不要把个人 GitHub Token 留在 N1。Git 作者使用不含个人邮箱的 bot 标识。
 
 `systemctl show workbuddy-daily.service -p Result -p ExecMainStatus`、`journalctl -u workbuddy-daily.service` 可看运行结果。退出码 0 为当日账号完成且到期发布无错误，1 为账号未完成或发布待重试，2 为配置/账本错误。不要只看定时器 active 就宣称业务成功。
+
+## 邮件配置
+
+仅签到失败时邮件通知。服务器私有 `notify.json` 中 `email_file` 指向 `smtp.example.json` 所示格式的私有 SMTP 配置；授权码存放在 `password_file` 指定的文件，权限 600。真实收件人地址、发件人和授权码均不提交 Git。
+
+可在 Mac 终端运行 `scripts/configure_email.py --server <SSH服务器> --recipient <收件邮箱>`，交互式隐藏输入 SMTP 授权码，经 SSH 标准输入发送至服务器，不写入 shell 参数、历史或仓库。配置器只做 SMTP 登录/NOOP 检查，不发送测试邮件；认证通过后启用失败告警。
+
+也可用 `python3 mailer.py --check /etc/workbuddy-checkin/smtp.json` 验证认证。SMTP 认证成功仅证明能够登录，实际投递和收件箱显示需未来真实失败告警验证。
 
 ## 旧 Mac / N1 通知兼容
 

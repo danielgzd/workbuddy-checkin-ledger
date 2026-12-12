@@ -3,12 +3,14 @@
     {
       "alias": "account-001",
       "enabled": true,
-      "auth_file": "/private-runtime/profile-001/Tencent-Cloud.coding-copilot.info"
+      "auth_file": "/private-runtime/profile-001/Tencent-Cloud.coding-copilot.info",
+      "display_name": "示例账号1"
     },
     {
       "alias": "account-002",
       "enabled": true,
-      "auth_file": "/private-runtime/profile-002/Tencent-Cloud.coding-copilot.info"
+      "auth_file": "/private-runtime/profile-002/Tencent-Cloud.coding-copilot.info",
+      "display_name": "示例账号2"
     }
   ]
 }

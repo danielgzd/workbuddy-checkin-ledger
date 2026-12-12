@@ -8,7 +8,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-from ledger import ALIAS, TZ, save
+from ledger import ALIAS, TZ, save, display_time, validate_display_name
 
 def send(name, cfg, text, day):
     try:
@@ -38,6 +38,7 @@ def main():
     state = Path(sys.argv[2])
     event = json.loads(sys.stdin.read(4096))
     alias, day = event['account'], event['day']
+    display_name = validate_display_name(event.get('display_name'))
     if not ALIAS.fullmatch(alias) or event['result'] not in {'CLAIMED', 'ALREADY'}:
         return 2
     if datetime.fromisoformat(day).date() != datetime.now(TZ).date():
@@ -55,13 +56,13 @@ def main():
             channels['telegram'] = {'sent': True}
         enabled = [n for n in ('telegram', 'bark') if cfg.get(n + '_file')]
         needed = [n for n in enabled if not channels.get(n, {}).get('sent')]
-        text = f'WorkBuddy {day}\n账号：{alias}\n'
+        text = f'WorkBuddy {day}\n账号：{display_name}\n'
         if event['result'] == 'CLAIMED':
             credit = event.get('credit')
             text += f'本次签到领取 {credit if credit is not None else "未知数量"} 积分。'
         else:
             text += '今日已签到，本次未重复领取；实际领取时间未知。'
-        text += '\n检查时间：' + event['checked_at']
+        text += '\n检查时间：' + display_time(event['checked_at'])
         with ThreadPoolExecutor(max_workers=2) as pool:
             receipts = list(pool.map(lambda n: send(n, cfg, text, day), needed))
         for name, sent in zip(needed, receipts):

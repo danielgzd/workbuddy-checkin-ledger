@@ -28,7 +28,7 @@ class LedgerTests(unittest.TestCase):
         state = ledger.merge(None, first)
         state = ledger.merge(state, {'result': 'ALREADY', 'checked_at': '2026-12-12T04:05:00+08:00'})
         state = ledger.merge(state, {'result': 'AUTH_REJECTED', 'checked_at': '2026-12-12T08:05:00+08:00'})
-        self.assertEqual(ledger.public_row('account-001', state)['claimed_at'], first['checked_at'])
+        self.assertEqual(ledger.public_row('account-001', state)['claimed_at'], '2026/12/12 00:05:00')
         self.assertEqual(state['last_check']['result'], 'AUTH_REJECTED')
 
     def test_account_aliases_cannot_contain_personal_information(self):
@@ -71,10 +71,10 @@ class LedgerTests(unittest.TestCase):
             root = Path(directory)
             config = root / 'accounts.json'
             config.write_text(json.dumps({'accounts': [
-                {'alias': 'account-001', 'auth_file': '/private/one'},
-                {'alias': 'account-002', 'auth_file': '/private/two'}]}))
+                {'alias': 'account-001', 'display_name': '测试甲', 'auth_file': '/private/one'},
+                {'alias': 'account-002', 'display_name': '测试乙', 'auth_file': '/private/two'}]}))
             argv = ['ledger.py', '--config', str(config), '--state-dir', str(root / 'state')]
-            with patch('sys.argv', argv), patch.object(ledger, 'worker', side_effect=[
+            with patch('builtins.print'), patch('sys.argv', argv), patch.object(ledger, 'worker', side_effect=[
                 {'result': 'AUTH_REJECTED'}, {'result': 'CLAIMED', 'credit': 25}]) as worker:
                 self.assertEqual(ledger.main(), 1)
                 self.assertEqual(worker.call_count, 2)

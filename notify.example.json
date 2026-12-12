@@ -1,4 +1,5 @@
 {
   "telegram_file": "/private-runtime/telegram.json",
-  "bark_file": "/private-runtime/bark.json"
+  "bark_file": "/private-runtime/bark.json",
+  "email_file": "/private-runtime/smtp.json"
 }

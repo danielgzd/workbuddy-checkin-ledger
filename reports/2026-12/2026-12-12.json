@@ -3,9 +3,11 @@
   "timezone": "Asia/Shanghai",
   "accounts": [
     {
-      "account": "account-001",
-      "checked_at": "2026-12-12T15:51:38+08:00",
+      "account_id": "account-001",
+      "account": "扉页",
+      "checked_at": "2026/12/12 15:51:38",
       "result": "ALREADY",
+      "status": "今日已签到",
       "claimed_at": null,
       "reward_type": "积分",
       "new_credit": 0,
@@ -14,10 +16,12 @@
       "total_credits": 6300
     },
     {
-      "account": "account-002",
-      "checked_at": "2026-12-12T15:51:43+08:00",
+      "account_id": "account-002",
+      "account": "皮皮",
+      "checked_at": "2026/12/12 15:51:43",
       "result": "CLAIMED",
-      "claimed_at": "2026-12-12T15:51:43+08:00",
+      "status": "签到成功",
+      "claimed_at": "2026/12/12 15:51:43",
       "reward_type": "积分",
       "new_credit": 100,
       "today_credit": 100,

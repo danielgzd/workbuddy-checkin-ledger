@@ -11,3 +11,5 @@ profiles/
 *.pem
 *.key
 .env*
+smtp.json
+smtp-password
