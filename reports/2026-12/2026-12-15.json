@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-15",
+  "timezone": "Asia/Shanghai",
+  "accounts": [
+    {
+      "account_id": "account-001",
+      "account": "扉页",
+      "checked_at": "2026/12/15 00:05:07",
+      "result": "ALREADY",
+      "status": "今日已签到",
+      "last_checked_at": "2026/12/15 00:05:07",
+      "last_result": "ALREADY",
+      "last_status": "今日已签到",
+      "claimed_at": null,
+      "reward_type": "积分",
+      "new_credit": 0,
+      "today_credit": 100,
+      "streak_days": 66,
+      "total_credits": 6600
+    },
+    {
+      "account_id": "account-002",
+      "account": "皮皮",
+      "checked_at": "2026/12/15 00:05:31",
+      "result": "CLAIMED",
+      "status": "签到成功",
+      "last_checked_at": "2026/12/15 00:05:31",
+      "last_result": "CLAIMED",
+      "last_status": "签到成功",
+      "claimed_at": "2026/12/15 00:05:31",
+      "reward_type": "积分",
+      "new_credit": 100,
+      "today_credit": 100,
+      "streak_days": 4,
+      "total_credits": 400
+    }
+  ],
+  "observed_new_credit": 100,
+  "unknown_claim_count": 0
+}
